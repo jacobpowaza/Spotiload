@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { fly } from 'svelte/transition'
   import { api, device, errorOf } from '../lib/api'
   import type { Item } from '../lib/item.svelte'
+  import { collapse, reorder, screen } from '../lib/motion'
   import type { Entry, Queue } from '../lib/queue.svelte'
   import DoneSheet from './DoneSheet.svelte'
   import Editor from './Editor.svelte'
@@ -88,7 +88,7 @@
   }
 </script>
 
-<div class="screen" transition:fly={{ y: 600, duration: 320, opacity: 1 }} inert={!!editing}>
+<div class="screen" transition:screen|global inert={!!editing}>
   <header>
     <button class="icon-button press" aria-label="Close queue" onclick={leave}><Icon name="down" /></button>
     <button class="icon-button press" aria-label="Add more" disabled={queue.running} onclick={() => (sheet = 'add')}><Icon name="plus" /></button>
@@ -120,7 +120,7 @@
         {#each queue.entries as e (e)}
           {@const s = status(e)}
           {@const active = !!e.item && e.item.phase !== 'idle'}
-          <li>
+          <li animate:reorder in:collapse out:collapse>
             <button class="song press" disabled={!e.item && !e.error} onclick={() => tap(e)}>
               <span class="art">
                 {#if e.item?.artwork}<img src={e.item.artwork.thumb} alt="" />{:else if e.item || e.error}<Icon name="file" size={20} />{/if}

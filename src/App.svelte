@@ -2,6 +2,7 @@
   import { api, device, errorOf, type Link } from './lib/api'
   import { Item } from './lib/item.svelte'
   import { library, type Row } from './lib/library.svelte'
+  import { collapse, reorder, rise, still } from './lib/motion'
   import { preview } from './lib/preview.svelte'
   import { Queue } from './lib/queue.svelte'
   import Editor from './ui/Editor.svelte'
@@ -12,6 +13,8 @@
   import Thumb from './ui/Thumb.svelte'
 
   let tab = $state<'add' | 'library'>('add')
+  let scrolled = $state({ add: false, library: false })
+  let screens: Record<'add' | 'library', HTMLElement | undefined> = { add: undefined, library: undefined }
   let url = $state('')
   let link = $state.raw<Link | null>(null)
   let message = $state('')
@@ -28,6 +31,12 @@
   let box: HTMLInputElement
   let typing: ReturnType<typeof setTimeout> | undefined
   let turn = 0
+
+  /** Tapping the tab you're on goes back to the top, as iOS apps do. */
+  function go(next: typeof tab) {
+    if (tab === next) screens[next]?.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' })
+    tab = next
+  }
 
   async function checkClipboard() {
     if (!item && !queue) clipboard = await device.clipboardHasLink().catch(() => false)
@@ -193,8 +202,13 @@
   }
 </script>
 
-<div class="app" inert={!!item || !!queue}>
-<div class="scroll home" hidden={tab !== 'add'}>
+{#snippet bar(title: string, on: boolean)}
+  <div class="bar" class:on aria-hidden="true"><p>{title}</p></div>
+{/snippet}
+
+<div class="app" class:behind={!!item || !!queue} inert={!!item || !!queue}>
+<div class="scroll home" hidden={tab !== 'add'} bind:this={screens.add} onscroll={(e) => (scrolled.add = e.currentTarget.scrollTop > 56)}>
+  {@render bar('Add music', scrolled.add)}
   <main>
     <p class="brand"><svg width="26" height="26" viewBox="130 130 764 764" aria-hidden="true"><circle cx="512" cy="512" r="382" fill="var(--accent)" /><path d="M512 363V581M416 505l96 96 96-96" fill="none" stroke="#000" stroke-width="78" stroke-linecap="round" stroke-linejoin="round" /><path d="M361 610v37q0 29 29 29h244q29 0 29-29v-37" fill="none" stroke="#000" stroke-width="51" stroke-linecap="round" stroke-linejoin="round" /></svg> Spotiload</p>
     <h1>Add music</h1>
@@ -220,7 +234,7 @@
     </form>
 
     {#if clipboard && !opening}
-      <button class="tile lead press" onclick={paste}>
+      <button class="tile lead press" onclick={paste} transition:collapse>
         <span class="badge"><Icon name="paste" size={22} /></span>
         <span class="text"><b>Use copied link</b><span class="small line">There’s a link on your clipboard</span></span>
       </button>
@@ -244,7 +258,7 @@
       <div class="heading"><h2>Recently made</h2><button class="small all" onclick={() => (tab = 'library')}>See all</button></div>
       <ul class="grid">
         {#each library.recent as row (row.id)}
-          <li>
+          <li animate:reorder>
             <button class="song press" disabled={opening} onclick={() => openRow(row)} aria-label="Edit {row.title}">
               <span class="art"><Thumb {row} size={44} />{#if reopening === row.id}<span class="over"><Spinner size={28} /></span>{/if}</span>
               <span class="clip name">{row.title}</span>
@@ -262,13 +276,14 @@
     {/if}
   </main>
 </div>
-<div class="scroll library" hidden={tab !== 'library'}>
+<div class="scroll library" hidden={tab !== 'library'} bind:this={screens.library} onscroll={(e) => (scrolled.library = e.currentTarget.scrollTop > 56)}>
+  {@render bar('Your Library', scrolled.library)}
   <LibraryView opening={reopening} onopen={openRow} onsay={say} />
 </div>
 
 {#if preview.row}
   {@const row = preview.row}
-  <section class="now" aria-label="Preview">
+  <section class="now" aria-label="Preview" transition:collapse|global>
     <span class="art">{#key row.id}<Thumb {row} size={18} />{/key}</span>
     <span class="text"><span class="clip name small">{row.title}</span><span class="small dim clip">{row.artist || 'Unknown artist'}</span></span>
     <button class="icon-button press" aria-label={preview.playing ? 'Pause preview' : 'Play preview'} disabled={preview.loading} onclick={() => preview.toggle(row)}>{#if preview.loading}<Spinner size={20} />{:else}<Icon name={preview.playing ? 'pause' : 'play'} size={22} />{/if}</button>
@@ -277,8 +292,8 @@
   </section>
 {/if}
 <nav>
-  <button aria-current={tab === 'add' ? 'page' : undefined} onclick={() => (tab = 'add')}><Icon name="plus" /> Add music</button>
-  <button aria-current={tab === 'library' ? 'page' : undefined} onclick={() => { tab = 'library'; void library.load() }}><Icon name="library" /> Your Library</button>
+  <button aria-current={tab === 'add' ? 'page' : undefined} onclick={() => go('add')}><Icon name="plus" /> Add music</button>
+  <button aria-current={tab === 'library' ? 'page' : undefined} onclick={() => { go('library'); void library.load() }}><Icon name="library" /> Your Library</button>
 </nav>
 </div>
 
@@ -289,21 +304,27 @@
   {#key queue}<QueueView {queue} {notice} onclose={closeQueue} />{/key}
 {/if}
 
-{#if toast}<p class="toast" role="status">{toast}</p>{/if}
+{#if toast}<p class="toast" role="status" transition:rise>{toast}</p>{/if}
 
 <style>
-  .app { height: 100%; display: flex; flex-direction: column; }
-  .app > .scroll { flex: 1; min-height: 0; }
+  .app { height: 100%; display: flex; flex-direction: column; transition: transform 0.38s var(--spring), opacity 0.38s var(--spring); }
+  /* Steps back while a screen is over it. */
+  .behind { transform: scale(0.94); opacity: 0.5; }
+  .app > .scroll { flex: 1; min-height: 0; animation: enter 0.3s var(--spring); }
+  /* A title bar that fades in once the large heading has scrolled away. It takes no space. */
+  .bar { position: sticky; top: 0; z-index: 3; height: 0; pointer-events: none; }
+  .bar p { height: calc(var(--top) + 44px); padding-top: var(--top); display: grid; place-items: center; font-size: 15px; font-weight: 700; background: rgb(14 14 14 / 0.75); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-bottom: 1px solid var(--line); opacity: 0; transition: opacity 0.22s ease; }
+  .bar.on p { opacity: 1; }
   [hidden] { display: none; }
   .library { background: radial-gradient(130% 320px at 15% -80px, #1d4a31, transparent), var(--bg); }
   nav { flex: none; display: flex; padding: 6px 0 calc(var(--bottom) - 8px); background: #0a0a0a; border-top: 1px solid var(--line); }
   nav button { flex: 1; display: grid; justify-items: center; gap: 3px; padding: 5px 0; font-size: 11px; font-weight: 600; color: #9a9a9a; transition: color 0.2s; }
   nav [aria-current] { color: #fff; }
-  .now { position: relative; flex: none; display: flex; align-items: center; gap: 12px; margin: 0 8px 8px; padding: 8px 4px 8px 8px; border-radius: 12px; background: #1f3d2c; overflow: hidden; animation: lift 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .now { position: relative; flex: none; display: flex; align-items: center; gap: 12px; margin: 0 8px 8px; padding: 8px 4px 8px 8px; border-radius: 12px; background: #1f3d2c; overflow: hidden; }
   .now .art { width: 42px; height: 42px; }
   .now .icon-button + .icon-button { margin-left: -10px; }
   .now i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #fff; transform-origin: left; }
-  .toast { position: fixed; left: 50%; bottom: calc(var(--bottom) + 72px); translate: -50% 0; width: max-content; max-width: calc(100% - 40px); padding: 12px 18px; border-radius: 12px; background: #fff; color: #000; font-size: 14px; font-weight: 600; box-shadow: 0 8px 30px rgb(0 0 0 / 0.5); animation: lift 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .toast { position: fixed; left: 50%; bottom: calc(var(--bottom) + 72px); translate: -50% 0; width: max-content; max-width: calc(100% - 40px); padding: 12px 18px; border-radius: 12px; background: #fff; color: #000; font-size: 14px; font-weight: 600; box-shadow: 0 8px 30px rgb(0 0 0 / 0.5); z-index: 5; }
   .home { background: radial-gradient(130% 420px at 15% -80px, #1f7444, transparent), var(--bg); }
   main { max-width: 520px; margin: 0 auto; padding: calc(var(--top) + 18px) var(--side) 32px; }
   .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 22px; }
@@ -323,7 +344,7 @@
   .tile input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; font-size: 0; }
   .tile:focus-within { box-shadow: 0 0 0 2px #fff; }
   .badge { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--control); }
-  .lead { width: 100%; margin-top: 12px; background: var(--accent); color: #000; animation: drop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .lead { width: 100%; margin-top: 12px; background: var(--accent); color: #000; }
   .lead .badge { background: rgb(0 0 0 / 0.14); }
   .text { flex: 1; min-width: 0; }
   .text b { display: block; font-weight: 600; }
@@ -344,6 +365,4 @@
   .stack i { position: absolute; inset: 0; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(145deg, #2ce072, #128a41); color: #000; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
   .stack i:nth-child(1) { transform: rotate(-14deg) translateX(-16px); background: #2b3d32; }
   .stack i:nth-child(2) { transform: rotate(12deg) translateX(16px); background: #1d5c38; }
-  @keyframes lift { from { opacity: 0; transform: translateY(12px); } }
-  @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
 </style>

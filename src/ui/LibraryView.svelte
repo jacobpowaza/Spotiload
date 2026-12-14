@@ -2,6 +2,7 @@
   import { device, errorOf } from '../lib/api'
   import { clock, megabytes } from '../lib/format'
   import { library, type Row } from '../lib/library.svelte'
+  import { collapse, reorder } from '../lib/motion'
   import { preview } from '../lib/preview.svelte'
   import Icon from './Icon.svelte'
   import Sheet from './Sheet.svelte'
@@ -21,6 +22,8 @@
   let menu = $state.raw<Row | null>(null)
   let sheet = $state<'delete' | 'clear' | 'folder' | null>(null)
   let busy = $state(false)
+  /** Only a deleted row closes up. Searching must not wait for rows to leave. */
+  let deleting = $state<string | null>(null)
 
   const compare = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }).compare
   function arrange(rows: Row[]) {
@@ -63,6 +66,7 @@
   }
   function remove(row: Row) {
     if (preview.row?.id === row.id) preview.stop()
+    deleting = row.id
     void run(() => library.remove(row), 'Song deleted')
   }
 </script>
@@ -71,7 +75,7 @@
   <ul>
     {#each rows as row (row.id)}
       {@const current = preview.row?.id === row.id}
-      <li>
+      <li animate:reorder out:collapse={{ when: deleting === row.id }}>
         <button class="art press" aria-label="{current && preview.playing ? 'Pause' : 'Play'} {row.title}" onclick={() => preview.toggle(row)}>
           <Thumb {row} plain />
           <span class="over" class:current>{#if current && preview.loading}<Spinner size={20} />{:else}<Icon name={current && preview.playing ? 'pause' : 'play'} size={20} />{/if}</span>

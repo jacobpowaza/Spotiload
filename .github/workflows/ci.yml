@@ -1,21 +1,78 @@
+# Tests every change and builds the unsigned IPA on a Mac with Apple's own SDK.
+# The release workflow calls this, so a release is built exactly the way every commit is.
+# Nothing here needs a secret: the IPA is unsigned, and whoever installs it signs it.
 name: CI
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run build
       - run: cargo fmt --all --check
-      - run: cargo test -p engine
+      - run: cargo test -p engine --locked
+
+  ipa:
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup target add aarch64-apple-ios
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: npm ci
+      - name: Keep build machine paths out of the binary
+        run: |
+          echo "RUSTFLAGS=--remap-path-prefix=$HOME=/build --remap-path-prefix=$GITHUB_WORKSPACE=/spotiload" >> "$GITHUB_ENV"
+          echo "CFLAGS_aarch64_apple_ios=-ffile-prefix-map=$HOME=/build" >> "$GITHUB_ENV"
+      - name: Generate the Xcode project
+        run: npx tauri ios init --ci
+      - name: Add the app icon
+        run: npx tauri icon "src-tauri/icons/ios/AppIcon-512@2x.png"
+      - name: Build
+        run: npx tauri ios build --no-sign --ci
+      - name: Collect and check the IPA
+        run: |
+          ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -1)
+          test -n "$ipa"
+          cp "$ipa" Spotiload.ipa
+          unzip -q Spotiload.ipa -d unpacked
+          app=$(echo unpacked/Payload/*.app)
+          plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
+          test "$(plist CFBundleIdentifier)" = app.spotiload.ios
+          test "$(plist CFBundleShortVersionString)" = "$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          lipo -archs "$app/$(plist CFBundleExecutable)" | grep -qx arm64
+          # An unsigned build must not carry anyone's provisioning profile.
+          test -z "$(find unpacked -name '*.mobileprovision')"
+          shasum -a 256 Spotiload.ipa > Spotiload.ipa.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Spotiload
+          path: Spotiload.ipa*
+          if-no-files-found: error

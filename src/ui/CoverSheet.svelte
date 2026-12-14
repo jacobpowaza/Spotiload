@@ -46,6 +46,15 @@
   }
   void search()
 
+  /** Pictures from the web arrive one by one, so each fades in when it has loaded, not before. */
+  function fadeIn(img: HTMLImageElement) {
+    if (img.complete) return
+    img.style.animation = 'none'
+    const show = () => (img.style.animation = '')
+    img.addEventListener('load', show, { once: true })
+    return () => img.removeEventListener('load', show)
+  }
+
   async function more() {
     if (next === null || loadingMore) return
     const mine = turn
@@ -137,7 +146,7 @@
         {#each covers as c (c.full)}
           <button class="press" onclick={() => pick(c)} aria-label="Use {c.title}, {c.subtitle}">
             <span class="art">
-              <img src={c.thumb} alt="" loading="lazy" onerror={(e) => ((e.currentTarget as HTMLElement).closest('button')!.hidden = true)} />
+              <img src={c.thumb} alt="" loading="lazy" {@attach fadeIn} onerror={(e) => ((e.currentTarget as HTMLElement).closest('button')!.hidden = true)} />
               {#if busy === c.full}<span class="busy"><Spinner size={24} /></span>{/if}
             </span>
             <span class="small clip name">{c.title || 'Untitled'}</span>
@@ -164,7 +173,8 @@
   .tabs button { min-height: 36px; padding: 0 16px; border-radius: 99px; background: var(--control); font-size: 14px; font-weight: 600; transition: background-color 0.2s, color 0.2s; }
   .tabs [aria-selected='true'] { background: var(--accent); color: #000; }
   .message { padding: 20px 0 0; text-align: center; }
-  .grid { flex: 1; min-height: 0; margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); align-content: start; gap: 18px 14px; }
+  .google { animation: enter 0.3s var(--spring); }
+  .grid { animation: enter 0.3s var(--spring); flex: 1; min-height: 0; margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); align-content: start; gap: 18px 14px; }
   .grid button:not(.pill) { text-align: left; min-width: 0; }
   .grid .art { aspect-ratio: 1; border-radius: 10px; }
   .busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; }

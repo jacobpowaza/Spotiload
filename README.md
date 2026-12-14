@@ -80,7 +80,7 @@ The app shows the licence a track is published under, when there is one. You are
 
 You need an iPhone with iOS 16 or later. The app isn't on the App Store, so you install it with a tool that signs it with your Apple ID.
 
-1. Download `Spotiload.ipa` from [Releases](../../releases/latest). If no release is listed yet, [build it yourself](#build).
+1. Download `Spotiload.ipa` from [Releases](../../releases/latest).
 2. Install it with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io). With a free Apple ID, you need to re-sign it every 7 days.
 3. In Spotify, go to **Settings and privacy > Apps and devices** and turn on **Local audio files**.
 4. In Spotiload, open **Your Library**, tap **Connect**, and choose **On My iPhone > Spotify**.
@@ -118,7 +118,7 @@ npm run ios:build -- --no-sign    # build an unsigned IPA
 npm run ipa:linux                 # writes build/Spotiload.ipa
 ```
 
-This needs an x86-64 machine and no Xcode. The first run downloads about 1.2 GB of tools into `~/.cache/spotiload-ios`. The iOS SDK comes from the [Theos](https://github.com/theos/sdks) project, and Apple's licence only permits using its SDK on Apple hardware. Don't distribute IPAs built this way. Public releases are built on a Mac by [GitHub Actions](.github/workflows/release.yml).
+This needs an x86-64 machine and no Xcode. The first run downloads about 1.2 GB of tools into `~/.cache/spotiload-ios`. The iOS SDK comes from the [Theos](https://github.com/theos/sdks) project, and Apple's licence only permits using its SDK on Apple hardware. Don't distribute IPAs built this way. Public releases are built on a Mac by [GitHub Actions](.github/workflows/release.yml). Every push and pull request builds an IPA the same way, and pushing a version tag such as `v0.1.0` publishes it.
 
 ## How it's organized
 

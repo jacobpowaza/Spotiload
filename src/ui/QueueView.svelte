@@ -2,6 +2,7 @@
   import { api, device, errorOf } from '../lib/api'
   import type { Item } from '../lib/item.svelte'
   import { collapse, reorder, screen } from '../lib/motion'
+  import { swipeDown } from '../lib/swipe'
   import type { Entry, Queue } from '../lib/queue.svelte'
   import DoneSheet from './DoneSheet.svelte'
   import Editor from './Editor.svelte'
@@ -86,10 +87,21 @@
     if (queue.running || (queue.finished.length && queue.pending.length)) sheet = 'leave'
     else onclose()
   }
+
+  let drag = $state(0)
+  const swipe = swipeDown({
+    move: (d) => (drag = d),
+    dismiss: () => {
+      leave()
+      // Staying to ask first, so settle back under the question.
+      if (sheet === 'leave') drag = 0
+    },
+    threshold: 120,
+  })
 </script>
 
-<div class="screen" transition:screen|global inert={!!editing}>
-  <header>
+<div class="screen" transition:screen|global={() => drag} {@attach swipe} class:dragging={drag > 0} style:transform={drag ? `translateY(${drag}px)` : null} inert={!!editing}>
+  <header data-handle>
     <button class="icon-button press" aria-label="Close queue" onclick={leave}><Icon name="down" /></button>
     <button class="icon-button press" aria-label="Add more" disabled={queue.running} onclick={() => (sheet = 'add')}><Icon name="plus" /></button>
   </header>
@@ -175,7 +187,8 @@
 {/if}
 
 <style>
-  .screen { position: fixed; inset: 0; background: radial-gradient(130% 380px at 15% -60px, #1d6b3f, transparent), var(--bg); display: flex; flex-direction: column; }
+  .screen { position: fixed; inset: 0; background: radial-gradient(130% 380px at 15% -60px, #1d6b3f, transparent), var(--bg); display: flex; flex-direction: column; transition: transform 0.32s var(--spring); }
+  .screen.dragging { transition: none; }
   header { flex: none; display: flex; justify-content: space-between; padding: calc(var(--top) + 4px) 8px 0; }
   .screen > .scroll { flex: 1; min-height: 0; }
   main { max-width: 520px; margin: 0 auto; padding: 8px var(--side) 40px; }

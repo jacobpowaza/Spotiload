@@ -111,7 +111,7 @@
 
 <section aria-label="Preview and trim">
   {#if item.audio}
-    <div class="wave" class:trimmed={item.trimmed} bind:this={wave}>
+    <div class="wave" class:trimmed={item.trimmed} bind:this={wave} data-noswipe>
       <div class="bars" role="presentation" onpointerdown={(e) => down(e, 'seek')} onpointermove={move} onpointerup={up} onpointercancel={up}>
         {#each bars as peak, i}
           {@const t = ((i + 0.5) / bars.length) * total}

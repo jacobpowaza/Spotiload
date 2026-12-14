@@ -3,6 +3,7 @@
   import { codec, outcome } from '../lib/format'
   import type { Item } from '../lib/item.svelte'
   import { screen } from '../lib/motion'
+  import { swipeDown } from '../lib/swipe'
   import CoverSheet from './CoverSheet.svelte'
   import DoneSheet from './DoneSheet.svelte'
   import Icon from './Icon.svelte'
@@ -80,6 +81,17 @@
     else onclose()
   }
 
+  let drag = $state(0)
+  const swipe = swipeDown({
+    move: (d) => (drag = d),
+    dismiss: () => {
+      leave()
+      // Staying to ask first, so settle back under the question.
+      if (sheet === 'leave') drag = 0
+    },
+    threshold: 120,
+  })
+
   function number(e: Event & { currentTarget: HTMLInputElement }, field: 'year' | 'track') {
     const digits = e.currentTarget.value.replace(/\D/g, '')
     e.currentTarget.value = digits
@@ -95,10 +107,10 @@
   </label>
 {/snippet}
 
-<div class="screen" transition:screen|global style:--tint={item.artwork?.tint ?? '50 50 50'}>
+<div class="screen" transition:screen|global={() => drag} {@attach swipe} class:dragging={drag > 0} style:transform={drag ? `translateY(${drag}px)` : null} style:--tint={item.artwork?.tint ?? '50 50 50'}>
   <div class="scroll" onscroll={(e) => (scrolled = e.currentTarget.scrollTop > 20)}>
     <div class="wash">{#if item.artwork}{#key item.artwork}<img src={item.artwork.thumb} alt="" />{/key}{/if}</div>
-    <header class:scrolled>
+    <header class:scrolled data-handle>
       <button class="icon-button press" aria-label="Close" onclick={leave}><Icon name="down" /></button>
       <p class="small clip">{item.reopened ? 'Edit song' : item.track ? item.track.label : 'Your file'}</p>
       <span class="icon-button"></span>
@@ -179,7 +191,8 @@
 {/if}
 
 <style>
-  .screen { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; }
+  .screen { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; transition: transform 0.32s var(--spring); }
+  .screen.dragging { transition: none; }
   .screen > .scroll { flex: 1; min-height: 0; position: relative; }
   .wash { position: absolute; inset: 0 0 auto; height: 620px; overflow: hidden; background: rgb(var(--tint) / 0.75); transition: background-color 0.5s; pointer-events: none; }
   .wash img { position: absolute; inset: -20%; width: 140%; height: 140%; filter: blur(50px) saturate(1.5) brightness(0.6); animation: appear 0.6s ease; }

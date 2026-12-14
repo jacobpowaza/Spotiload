@@ -7,18 +7,16 @@ import { fade, fly, slide, type TransitionConfig } from 'svelte/transition'
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const ms = (duration: number) => (still() ? 0 : duration)
 
-/** A full screen that comes up from the bottom edge and leaves the same way. */
-export const screen = (_: Element): TransitionConfig => ({
-  duration: ms(380),
-  easing: quintOut,
-  css: (_t, u) => `transform: translateY(${u * 100}%)`,
-})
-
-/** A bottom sheet. `from` is how far it has been dragged, so it leaves from under the finger. */
-export function sheet(_: Element, from: () => number = () => 0): TransitionConfig {
+/** Up from the bottom edge and back. `from` is how far it has been dragged, so it leaves from under the finger. */
+function up(duration: number, from: () => number = () => 0): TransitionConfig {
   const drag = from()
-  return { duration: ms(360), easing: quintOut, css: (t, u) => `transform: translateY(calc(${u * 100}% + ${drag * t}px))` }
+  return { duration: ms(duration), easing: quintOut, css: (t, u) => `transform: translateY(calc(${u * 100}% + ${drag * t}px))` }
 }
+
+/** A full screen. */
+export const screen = (_: Element, from?: () => number) => up(380, from)
+/** A bottom sheet. */
+export const sheet = (_: Element, from?: () => number) => up(360, from)
 
 export const scrim = (node: Element) => fade(node, { duration: ms(240) })
 

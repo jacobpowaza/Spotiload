@@ -1,16 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { scrim, sheet } from '../lib/motion'
+  import { swipeDown } from '../lib/swipe'
 
   let { title, tall = false, onclose, children }: { title: string; tall?: boolean; onclose: () => void; children: Snippet } = $props()
 
   let dialog: HTMLDialogElement
   let panel: HTMLDivElement
   let drag = $state(0)
-  let from: number | null = null
-  let last = { y: 0, at: 0 }
-  /** Pixels per millisecond, downwards. */
-  let speed = 0
 
   // Without this the first field takes focus, and the keyboard covers the sheet.
   $effect(() => {
@@ -18,37 +15,21 @@
     dialog.showModal()
   })
 
-  function down(e: PointerEvent) {
-    from = e.clientY
-    last = { y: e.clientY, at: e.timeStamp }
-    speed = 0
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  }
-  function move(e: PointerEvent) {
-    if (from === null) return
-    drag = Math.max(0, e.clientY - from)
-    if (e.timeStamp > last.at) speed = (e.clientY - last.y) / (e.timeStamp - last.at)
-    last = { y: e.clientY, at: e.timeStamp }
-  }
-  function up(e: PointerEvent) {
-    if (from === null) return
-    from = null
-    // A short flick closes it too, unless the finger rested before lifting.
-    if (drag > 90 || (drag > 24 && speed > 0.5 && e.timeStamp - last.at < 80)) onclose()
-    else drag = 0
-  }
+  // Anywhere counts, including the dimmed space around the sheet.
+  const swipe = swipeDown({ move: (d) => (drag = d), dismiss: () => onclose(), threshold: 90 })
 </script>
 
 <!-- Whoever opened the sheet removes it, and the transitions play on the way out. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
+  {@attach swipe}
   aria-label={title}
   oncancel={(e) => { e.preventDefault(); onclose() }}
 >
   <div class="scrim" role="presentation" transition:scrim|global onclick={onclose}></div>
   <div bind:this={panel} tabindex="-1" class="panel" class:tall class:dragging={drag > 0} style:--drag="{drag}px" transition:sheet|global={() => drag}>
-    <div class="grab" role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}><i></i></div>
+    <div class="grab" data-handle><i></i></div>
     {@render children()}
   </div>
 </dialog>
@@ -56,7 +37,9 @@
 <style>
   dialog {
     position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
-    margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: hidden;
+    margin: 0; padding: 0; border: 0; background: none; color: inherit;
+    /* Not `hidden`: focusing the panel as it rises would scroll the dialog, making it jump up and settle back. */
+    overflow: clip;
   }
   dialog::backdrop { background: none; }
   .scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.6); }

@@ -1,0 +1,16 @@
+[package]
+name = "tauri-plugin-ios-bridge"
+description = "Files picker, remembered folder, clipboard, in-app browser and haptics for iOS."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+links = "tauri-plugin-ios-bridge"
+
+[dependencies]
+serde.workspace = true
+tauri = { version = "2", default-features = false, features = ["wry"] }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

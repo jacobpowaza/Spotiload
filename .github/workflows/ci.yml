@@ -47,10 +47,17 @@ jobs:
       - run: rustup target add aarch64-apple-ios
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: npm ci
+      # A config file, because environment variables don't reach the Cargo that Xcode starts.
       - name: Keep build machine paths out of the binary
         run: |
-          echo "RUSTFLAGS=--remap-path-prefix=$HOME=/build --remap-path-prefix=$GITHUB_WORKSPACE=/spotiload" >> "$GITHUB_ENV"
-          echo "CFLAGS_aarch64_apple_ios=-ffile-prefix-map=$HOME=/build" >> "$GITHUB_ENV"
+          cat >> "$HOME/.cargo/config.toml" <<EOF
+
+          [target.aarch64-apple-ios]
+          rustflags = ["--remap-path-prefix=$HOME=/build", "--remap-path-prefix=$GITHUB_WORKSPACE=/spotiload"]
+
+          [env]
+          CFLAGS_aarch64_apple_ios = "-ffile-prefix-map=$HOME=/build"
+          EOF
       - name: Generate the Xcode project
         run: npx tauri ios init --ci
       - name: Add the app icon
@@ -70,6 +77,10 @@ jobs:
           lipo -archs "$app/$(plist CFBundleExecutable)" | grep -qx arm64
           # An unsigned build must not carry anyone's provisioning profile.
           test -z "$(find unpacked -name '*.mobileprovision')"
+          if strings -a "$app/$(plist CFBundleExecutable)" | grep -F "$HOME/" | head -5 | grep .; then
+            echo "Build machine paths are in the binary" >&2
+            exit 1
+          fi
           shasum -a 256 Spotiload.ipa > Spotiload.ipa.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

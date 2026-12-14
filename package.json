@@ -1,0 +1,33 @@
+{
+  "name": "spotiload",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Turn audio you have the rights to into tagged files for Spotify's Local Files",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:web": "sh -c 'trap \"kill 0\" EXIT; cargo run -q -p engine --example dev_server & vite --open'",
+    "build": "svelte-check --fail-on-warnings && vite build",
+    "test": "cargo test -p engine",
+    "tauri": "tauri",
+    "ios:init": "tauri ios init && tauri icon \"src-tauri/icons/ios/AppIcon-512@2x.png\"",
+    "ios:dev": "tauri ios dev",
+    "ios:build": "tauri ios build",
+    "ipa:linux": "scripts/build-ipa.sh"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.13.0",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.8.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,19 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: iPhone model and iOS version
+  - type: input
+    attributes:
+      label: Spotiload version
+  - type: input
+    attributes:
+      label: Link that failed, if it's public

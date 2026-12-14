@@ -1,0 +1,25 @@
+[package]
+name = "spotiload"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+# Tauri's Xcode project links the static library under this name.
+name = "spotiload_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "spotiload"
+path = "src/main.rs"
+
+[dependencies]
+engine = { path = "../crates/engine" }
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-ios-bridge = { path = "../crates/ios-bridge" }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

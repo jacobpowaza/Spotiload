@@ -1,0 +1,42 @@
+# Builds the unsigned IPA on a Mac with Apple's own SDK.
+# Pushing a tag such as v0.1.0 also puts it in a draft release for you to check and publish.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup target add aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - name: Generate the Xcode project
+        run: npx tauri ios init --ci
+      - name: Add the app icon
+        run: npx tauri icon "src-tauri/icons/ios/AppIcon-512@2x.png"
+      - name: Build
+        run: npx tauri ios build --no-sign --ci
+      - name: Collect the IPA
+        run: |
+          ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -1)
+          test -n "$ipa"
+          cp "$ipa" Spotiload.ipa
+          shasum -a 256 Spotiload.ipa > Spotiload.ipa.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Spotiload
+          path: Spotiload.ipa*
+      - name: Draft the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" Spotiload.ipa Spotiload.ipa.sha256 --draft --generate-notes --title "Spotiload $GITHUB_REF_NAME"

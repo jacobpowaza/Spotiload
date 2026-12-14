@@ -13,7 +13,7 @@ serde_json.workspace = true
 tokio.workspace = true
 futures-util = "0.3"
 url = "2"
-base64 = "0.22"
+base64 = "0.23"
 # native-tls uses Security.framework on iOS, so there is no crypto C code to cross-compile.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "stream", "gzip", "query", "http2"] }
 symphonia = { version = "0.6", default-features = false, features = ["aac", "aiff", "alac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }

@@ -6,6 +6,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -60,6 +61,8 @@ pub struct Images {
 
 pub struct Library {
     dir: PathBuf,
+    /// Held while a song is written, so two can't be given the same key.
+    writing: Mutex<()>,
 }
 
 const INFO: &str = "song.json";
@@ -75,7 +78,10 @@ impl Library {
                 let _ = fs::remove_dir_all(entry.path());
             }
         }
-        Ok(Self { dir })
+        Ok(Self {
+            dir,
+            writing: Mutex::new(()),
+        })
     }
 
     /// Newest first. Unreadable entries are skipped.
@@ -96,6 +102,8 @@ impl Library {
 
     /// Adds a song, or replaces the one called `key`.
     pub fn put(&self, key: Option<String>, source: &Path, details: Details, images: Images) -> Result<Song> {
+        // A poisoned lock guards no data, and a half-written folder is cleaned up on the next start.
+        let _writing = self.writing.lock().unwrap_or_else(|e| e.into_inner());
         let now = now();
         let before = key.as_deref().and_then(|k| self.get(k).ok());
         let key = key.unwrap_or_else(|| self.unused(now));
@@ -201,4 +209,39 @@ fn link(from: &Path, to: &Path) -> Result<()> {
         fs::copy(from, to)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A queue keeps several songs at once, often within the same millisecond.
+    #[test]
+    fn songs_kept_at_the_same_time_stay_separate() {
+        let root = std::env::temp_dir().join(format!("spotiload-keys-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let library = Library::new(root.join("library")).unwrap();
+        let source = root.join("source.mp3");
+        fs::write(&source, b"audio").unwrap();
+        let details: Details = serde_json::from_value(serde_json::json!({
+            "metadata": Metadata::default(),
+            "options": { "format": "mp3", "quality": null, "start": 0.0, "end": null, "normalize": false },
+        }))
+        .unwrap();
+        for _ in 0..20 {
+            std::thread::scope(|s| {
+                for _ in 0..3 {
+                    s.spawn(|| {
+                        let images = Images {
+                            cover: None,
+                            thumb: None,
+                        };
+                        library.put(None, &source, details.clone(), images).unwrap();
+                    });
+                }
+            });
+        }
+        assert_eq!(library.list().unwrap().len(), 60);
+        fs::remove_dir_all(root).unwrap();
+    }
 }

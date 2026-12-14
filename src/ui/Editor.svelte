@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { fly } from 'svelte/transition'
   import { device } from '../lib/api'
   import { codec, outcome } from '../lib/format'
   import type { Item } from '../lib/item.svelte'
+  import { screen } from '../lib/motion'
   import CoverSheet from './CoverSheet.svelte'
   import DoneSheet from './DoneSheet.svelte'
   import Icon from './Icon.svelte'
@@ -95,7 +95,7 @@
   </label>
 {/snippet}
 
-<div class="screen" transition:fly={{ y: 600, duration: 320, opacity: 1 }} style:--tint={item.artwork?.tint ?? '50 50 50'}>
+<div class="screen" transition:screen|global style:--tint={item.artwork?.tint ?? '50 50 50'}>
   <div class="scroll" onscroll={(e) => (scrolled = e.currentTarget.scrollTop > 20)}>
     <div class="wash">{#if item.artwork}{#key item.artwork}<img src={item.artwork.thumb} alt="" />{/key}{/if}</div>
     <header class:scrolled>
@@ -211,5 +211,4 @@
   .add { font-weight: 700; text-decoration: underline; color: var(--text); padding: 6px 0; }
   .hidden { display: none; }
   .ask { margin: 8px 0 20px; }
-  @keyframes appear { from { opacity: 0; } }
 </style>

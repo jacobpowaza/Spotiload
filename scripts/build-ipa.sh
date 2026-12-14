@@ -69,12 +69,13 @@ fi
 # Swift's bundled lld refuses to link for iOS; the one that comes with Rust doesn't.
 LLD=$(find "$RUSTUP_HOME/toolchains" -name rust-lld -type f | head -1)
 wrapper() { printf '#!/bin/sh\nexport LD_LIBRARY_PATH="%s"\nexec %s "$@"\n' "$TOOLS/lib" "$2" > "$BIN/$1" && chmod +x "$BIN/$1"; }
-CLANG_FLAGS="-target arm64-apple-ios$MIN_IOS -isysroot $SDK"
+# The last matching prefix wins, so the home folder goes first. Keeps your user name out of the app.
+CLANG_FLAGS="-target arm64-apple-ios$MIN_IOS -isysroot $SDK -ffile-prefix-map=$HOME=/build -ffile-prefix-map=$TOOLS=/tools"
 wrapper ld64.lld "$LLD -flavor darwin"
 wrapper cc "$SWIFT/usr/bin/clang $CLANG_FLAGS"
 wrapper cxx "$SWIFT/usr/bin/clang++ $CLANG_FLAGS"
 wrapper ar "$SWIFT/usr/bin/llvm-ar"
-wrapper swiftc "$SWIFT/usr/bin/swiftc -target arm64-apple-ios$MIN_IOS -sdk $SDK -resource-dir $RES -module-cache-path $TOOLS/modules -runtime-compatibility-version none"
+wrapper swiftc "$SWIFT/usr/bin/swiftc -target arm64-apple-ios$MIN_IOS -sdk $SDK -resource-dir $RES -module-cache-path $TOOLS/modules -runtime-compatibility-version none -file-prefix-map $HOME=/build"
 
 # ---------------------------------------------------------------- build
 step "Building the interface"
@@ -82,6 +83,7 @@ step "Building the interface"
 npm run build
 
 step "Building Rust"
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/build"$'\x1f'"--remap-path-prefix=$TOOLS=/tools"$'\x1f'"--remap-path-prefix=$ROOT=/spotiload"
 export SDKROOT=$SDK IPHONEOS_DEPLOYMENT_TARGET=$MIN_IOS CRATE_CC_NO_DEFAULTS=1 CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$TOOLS/target}
 export CC_aarch64_apple_ios=$BIN/cc CXX_aarch64_apple_ios=$BIN/cxx AR_aarch64_apple_ios=$BIN/ar
 cargo rustc -p spotiload --lib --release --target aarch64-apple-ios --features tauri/custom-protocol --crate-type staticlib
@@ -108,7 +110,7 @@ FRAMEWORKS=(CloudKit CoreData CoreFoundation CoreGraphics CoreImage CoreLocation
 "$BIN/cc" -fuse-ld="$BIN/ld64.lld" -mlinker-version=1000 -o "$OBJ/Spotiload" \
   "$OBJ"/{main,Bridge,Tauri,SwiftRs}.o "$CARGO_TARGET_DIR/aarch64-apple-ios/release/libspotiload_lib.a" \
   -L"$SDK/usr/lib/swift" -lc++ -lobjc -liconv "${FRAMEWORKS[@]/#/-Wl,-framework,}" \
-  -Wl,-dead_strip,-adhoc_codesign,-headerpad,0x4000,-rpath,/usr/lib/swift
+  -Wl,-S,-dead_strip,-adhoc_codesign,-headerpad,0x4000,-rpath,/usr/lib/swift
 
 for f in "${FRAMEWORKS[@]}"; do
   "$SWIFT/usr/bin/llvm-objdump" --macho --dylibs-used "$OBJ/Spotiload" | grep -q "/$f.framework/" || { echo "$f is not linked" >&2; exit 1; }

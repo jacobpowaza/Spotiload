@@ -300,7 +300,7 @@ mod tests {
     #[test]
     fn client_id() {
         assert_eq!(
-            find_id(r#"a,client_id:"wxLlZcas4jKNLlZmdZi1Ujsn5eqAoikV",b"#)
+            find_id(r#"a,client_id:"abcdefghijklmnopqrstuvwxyz012345",b"#)
                 .unwrap()
                 .len(),
             32

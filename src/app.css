@@ -10,6 +10,7 @@
   --danger: #ff8d97;
   --side: 20px;
   --round: 16px;
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
   --top: env(safe-area-inset-top, 0px);
   --bottom: max(env(safe-area-inset-bottom, 0px), 16px);
   color-scheme: dark;
@@ -75,7 +76,7 @@ input:focus-visible { outline: 0; }
 
 /* A cover, or a placeholder note while there is none. */
 .art { position: relative; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: linear-gradient(145deg, #3a3a3a, #232323); color: #8f8f8f; }
-.art img { width: 100%; height: 100%; }
+.art img { width: 100%; height: 100%; animation: appear 0.35s ease; }
 
 /* Covers the bottom of a screen, with content fading out beneath it. */
 .dock { position: relative; z-index: 1; flex: none; padding: 4px var(--side) var(--bottom); background: var(--bg); }
@@ -90,6 +91,8 @@ input:focus-visible { outline: 0; }
 .go .label { position: relative; }
 
 @keyframes spin { to { transform: rotate(1turn); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
